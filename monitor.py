@@ -57,8 +57,26 @@ def forum():
             rows.append(record(iso(p["created_at"]),topic["title"],TOPIC+"/"+str(p["post_number"]),p["cooked"],"Blizzard"))
     if not rows:raise ValueError("no staff posts")
     return rows
+def blues():
+    url="https://us.forums.blizzard.com/en/wow/user_actions.json?username=Kaivax&filter=4,5"
+    actions=json.loads(get(url))["user_actions"]
+    if not actions:raise ValueError("empty staff feed")
+    rows=[]
+    for entry in actions:
+        if str(entry.get("username","")).lower()!="kaivax":continue
+        title=entry.get("title") or ""
+        if "forever" not in title.lower() or entry["topic_id"]==2403040:continue
+        link=FORUM+str(int(entry["topic_id"]))+"/"+str(int(entry["post_number"]))
+        rows.append(record(iso(entry["created_at"]),title,link,title+". "+(entry.get("excerpt") or ""),"Blizzard staff"))
+    return rows
 def tracker():
-    root=ET.fromstring(get(TRACKER))
+    data=get(TRACKER).decode("utf-8","replace")
+    data=re.sub(r"&(?!#?\w+;)","&amp;",data)
+    try:root=ET.fromstring(data)
+    except ET.ParseError:
+        parts=re.findall(r"<item\b[^>]*>.*?</item>",data,re.I|re.S)
+        if not parts:raise ValueError("expected RSS, received "+plain(data)[:65])
+        root=ET.fromstring('<rss xmlns:content="http://purl.org/rss/1.0/modules/content/">'+"".join(parts)+"</rss>")
     rows=[]
     for node in root.findall(".//item")[:30]:
         url=node.findtext("link","")
@@ -71,7 +89,7 @@ def tracker():
 def update(old,now):
     rows=old.get("posts",[])[:]
     checked=dict(old.get("checked",{}))
-    for name,worker in (("Blizzard",forum),("Tracker",tracker)):
+    for name,worker in (("Blizzard",forum),("Blue",blues),("Tracker",tracker)):
         try:
             new=worker()
             print(name,"read",len(new),"entries")
@@ -79,11 +97,12 @@ def update(old,now):
             checked[name]=now
         except Exception as error:
             print(name,"unavailable",type(error).__name__,str(error)[:120])
-    if now not in checked.values():raise RuntimeError("Both sources unavailable. Preserving the last good check.")
+    if now not in checked.values():raise RuntimeError("All sources unavailable. Preserving the last good check.")
     unique={(r["url"],r["ts"]):r for r in rows if now-14*86400<r["ts"]<=now+300}
     return {"checked":checked,"posts":sorted(unique.values(),key=lambda r:-r["ts"])[:48]}
 if __name__=="__main__":
     out=Path("news.json")
     old=json.loads(out.read_text()) if out.exists() else {}
     out.write_text(json.dumps(update(old,int(time.time())),ensure_ascii=False,indent=2)+"\n")
+
 
