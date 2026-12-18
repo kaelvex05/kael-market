@@ -1,7 +1,7 @@
 {
   "checked": {
-    "Blizzard": 1797584730,
-    "Blue": 1797584730
+    "Blizzard": 1797584808,
+    "Blue": 1797584808
   },
   "posts": [
     {
@@ -9,63 +9,72 @@
       "title": "Forever hotfixes · December 17, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": "FHMR"
+      "codes": "FHMR",
+      "revision": "37311b8aaf81c5ec"
     },
     {
       "ts": 1797379200,
       "title": "Forever hotfixes · December 16, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": ""
+      "codes": "",
+      "revision": "c09992f32a991c57"
     },
     {
       "ts": 1797292800,
       "title": "Forever hotfixes · December 15, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": ""
+      "codes": "",
+      "revision": "f97faaeb94169c06"
     },
     {
       "ts": 1797206400,
       "title": "Forever hotfixes · December 14, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": ""
+      "codes": "",
+      "revision": "13fe9b48ebf04f4e"
     },
     {
       "ts": 1796947200,
       "title": "Forever hotfixes · December 11, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": "AEHLM"
+      "codes": "AEHLM",
+      "revision": "46b104c6973de478"
     },
     {
       "ts": 1796860800,
       "title": "Forever hotfixes · December 10, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": "A"
+      "codes": "A",
+      "revision": "131af5f0226473a6"
     },
     {
       "ts": 1796774400,
       "title": "Forever hotfixes · December 9, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": ""
+      "codes": "",
+      "revision": "b415f8fd2b6faa77"
     },
     {
       "ts": 1796692786,
       "title": "WoW: Forever Hotfixes - December 17, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040/20",
       "source": "Blizzard",
-      "codes": "L"
+      "codes": "L",
+      "revision": "7cf49a304b484a48"
     },
     {
       "ts": 1796436811,
       "title": "WoW: Forever Hotfixes - December 17, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040/19",
       "source": "Blizzard",
-      "codes": ""
+      "codes": "",
+      "revision": "91e79e926d57d1d4"
     }
   ]
 }
