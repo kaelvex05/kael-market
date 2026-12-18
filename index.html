@@ -126,7 +126,8 @@ async function refresh(){
 // ASCII, one line. The checksum detects incomplete pastes. No scripts or item names.
 function encodeImport(rows){
  const header=['KM2',$('region').value,$('market').value,$('side').value,snapshot,rows.length].join(':');
- const body=[header,...rows.map(v=>[v.id,v.low,v.qty,v.sold==null?0:Math.floor(v.sold*100),v.target,...v.history.flat()].join(','))].join(';');
+ const nameHex=name=>Array.from(new TextEncoder().encode(name.replace(/[|\x00-\x1f\x7f]/g,'').slice(0,80)),byte=>byte.toString(16).padStart(2,'0')).join('');
+ const body=[header,...rows.map(v=>[v.id,v.low,v.qty,v.sold==null?0:Math.floor(v.sold*100),v.target,...v.history.flat()].join(',')+':'+nameHex(v.name))].join(';');
  if(!rows.length || body.length>15980 || !/^[A-Za-z0-9:,;]+$/.test(body))throw Error('Cannot encode these rows. Narrow your search or refresh.');
  let sum=0;
  for(let i=0;i<body.length;i++)sum=(sum*31+body.charCodeAt(i))%1000000007;
