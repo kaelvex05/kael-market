@@ -45,11 +45,13 @@ th{z-index:2}th:first-child{z-index:3;background:#1b2a3b}
 <section id="news"><div class="split"><h2>Forever market alerts</h2><small id="health" role="status"></small><button id="updates" disabled>Copy updates</button></div>
 <div class="gold" id="impact"></div><p id="advice"></p>
 <details><summary>Recent posts and sources</summary><p>Scheduled every 20 minutes. Keyword matches are estimates. Open the source for exact changes and exceptions. Times above show the last successful checks in your time zone.</p><div id="bulletins"></div></details></section>
-<div class="toolbar"><div class="bar"><input type="search" id="filter" placeholder="Search item or ID" aria-label="Search item or ID"><select id="view" aria-label="Filter results"><option value="top">Leads</option><option value="all">All base items</option><option value="risk">Flagged items</option></select></div><div class="bar"><button id="copy" disabled>Copy IDs only</button><button id="full" class="primary" disabled>Copy full import</button></div></div>
-<p>In KM 0.9.3, use <strong>/km import</strong> and paste the full import for alerts and up to 15 leads with 21 days of available history. <strong>Copy updates</strong> brings in alerts alone. Reopen them with <strong>/km news</strong>.</p>
+<div class="toolbar"><div class="bar"><input type="search" id="filter" placeholder="Search item or ID" aria-label="Search item or ID"><select id="view" aria-label="Filter results"><option value="top">Leads</option><option value="all">All base items</option><option value="risk">Flagged items</option></select></div><div class="bar"><button id="copy" disabled>Copy IDs only</button><button id="legacy" disabled>Older KM</button><button id="full" class="primary" disabled>Copy full import</button></div></div>
+<p id="coverage" class="gold" role="status"></p>
+<p><strong>KM 0.11.0</strong> · Paste a full import into <strong>/km import</strong> for market-wide regional sales estimates, alerts and 21 days of available history for up to 15 matching leads. Filters only narrow the history shortlist. Use Older KM for 0.9.3 through 0.10.0.</p>
+<details><summary>Immediate flips, 24–48h recovery and pre-raid watches</summary><p>Immediate flips require live depth in Leads. The rebound column counts prior dips that returned to the current target one or two days later, out of dips with both observations. This is a historical comparison using today's target. The Outlook tab in WoW checks those patterns against current stock and competition. Pre-raid watches also need local scans from at least two prior raid days. A watch is conditional. Listed stock can drop through sales, cancellations or expirations.</p></details>
 <div id="feedback" role="status" class="good"></div>
 <input id="command" aria-label="Data to copy for WoW" readonly hidden>
-<div class="table"><table><thead><tr><th>Item</th><th>Low</th><th>21d median low</th><th>Target</th><th>Est. ROI</th><th>Listed</th><th>Est. sold/day</th><th>Trend</th></tr></thead><tbody id="rows"></tbody></table><div id="empty">Waiting for the first snapshot.</div></div>
+<div class="table"><table><thead><tr><th>Item</th><th>Low</th><th>21d median low</th><th>Target</th><th>Est. ROI</th><th>Listed</th><th>Est. sold/day</th><th>Trend</th><th>Rebounds</th></tr></thead><tbody id="rows"></tbody></table><div id="empty">Waiting for the first snapshot.</div></div>
 <div class="split"><p id="count"></p><div class="bar"><button id="back">Previous</button><button id="next">Next</button></div></div>
 <p>Check the live price and quantity in game before buying. The dashboard uses hourly data. A fresh auction scan and a depth check are required for a purchase estimate.</p>
 <details><summary>How the watchlist works</summary><p>Rankings compare the lowest buyout with up to 21 prior UTC days. A conservative target uses the lower of the median daily low and the latest two-day average, discounted for volatility and oversupply. ROI includes a 5% AH fee assumption and 3% reserve. Trend compares the latest two observations with the earlier median. Prices are per unit in gold, silver and copper.</p><p>Sold/day is a regional TSM estimate from Umbral Market. Missing sales data has a neutral weight. Leads require at least three prior days, normal supply, a 15% spread after costs and stable enough prices. Equipment and variants are excluded from leads. The in-game depth check uses separate Auctionator history, your gold balance and actual price tiers, so results may differ.</p></details>
@@ -66,7 +68,8 @@ function rank(feed,hist){
  for(const row of feed.rows){
   const id=Number(row[col.id]),low=Number(row[col.minp]),qty=Number(row[col.qty]);
   if(!Number.isSafeInteger(id)||id>=1e7||id<=0||row[col.bkey]||row[col.sfx]||!(low>0&&qty>0))continue;
-  const sold=row[col.sold_per_day]==null?null:Number(row[col.sold_per_day]);
+  const raw=row[col.sold_per_day];
+  const sold=raw!=null&&raw!==''&&Number.isFinite(+raw)&&+raw>=0&&+raw<=1e8?+raw:null;
   const v={id,name:String(row[col.name]),low,qty,sold,score:0};data.push(v);
   const obs=(hist.items[id]||[]).map((r,i)=>r&&[+hist.days[i],+r[p],+r[q]||0]).filter(r=>r&&r[0]<day&&r[0]>=day-21*86400&&r[1]>0).sort((a,b)=>a[0]-b[0]);
   const a=obs.map(r=>r[1]),sq=obs.map(r=>r[2]).filter(n=>n>0);
@@ -75,6 +78,13 @@ function rank(feed,hist){
   const recent=med(a.slice(-2)),vol=med(a.map(x=>Math.abs(x/v.mid-1))),stock=med(sq),supply=qty/stock;
   v.trend=recent/med(a.slice(0,-2))-1;
   v.target=Math.floor(Math.min(v.mid,recent)*(1-Math.min(.25,.04+.35*vol+.04*Math.max(0,supply-1))));
+  const byDay=new Map(obs.map(([t,price])=>[t,price]));
+  let trials=0,wins=0,last=-Infinity;
+  for(const [t,price] of obs){
+   if(price*10>v.target*9||t-last<=172800||!byDay.has(t+86400)||!byDay.has(t+172800))continue;
+   trials++;last=t;if(Math.max(byDay.get(t+86400),byDay.get(t+172800))>=v.target)wins++;
+  }
+  v.bounces=trials?wins+' / '+trials:'—';
   const net=Math.floor(v.target*92/100);v.roi=net/low-1;
   if([2,4].includes(+row[col.cls])||stock<10||qty<2||supply>3||vol>.40||v.trend<-.30||v.roi<.15||(sold!=null&&sold<10))continue;
   v.history=obs.map(([t,price,units])=>[(day-t)/86400,Math.round(price),Math.round(units)]);
@@ -142,14 +152,17 @@ function draw(){
  for(const v of selection.slice(page*60,page*60+60)){
   const tr=list.insertRow(),link=document.createElement('a');link.href=site+'/forever/item/'+v.id;link.textContent=v.name;link.target='_blank';link.rel='noopener';const nameCell=tr.insertCell();nameCell.append(link);
   if(v.risk){const note=document.createElement('span');note.className='risk';note.textContent=(v.paused?'Paused · ':'Lower priority · ')+v.risk;nameCell.append(note)}
-  [money(v.low),money(v.mid),money(v.target),pct(v.roi),v.qty.toLocaleString(),v.sold==null?'—':v.sold.toFixed(1),pct(v.trend)].forEach((value,i)=>{const cell=tr.insertCell();cell.textContent=value;if(i===3&&v.score)cell.className='good'});
+  [money(v.low),money(v.mid),money(v.target),pct(v.roi),v.qty.toLocaleString(),v.sold==null?'—':v.sold.toFixed(2),pct(v.trend),v.bounces||"—"].forEach((value,i)=>{const cell=tr.insertCell();cell.textContent=value;if(i===3&&v.score)cell.className='good'});
  }
  $('count').textContent=selection.length+' results · Page '+(page+1)+' of '+Math.max(1,Math.ceil(selection.length/60));
  $('back').disabled=!page;$('next').disabled=(page+1)*60>=selection.length;
  $('empty').hidden=!!selection.length;$('empty').textContent=all.length?'No matches. Try All base items.':'No snapshot loaded.';
  const n=selection.filter(v=>v.score).slice(0,15).length;
- $('full').textContent='Copy full import'+(n?' ('+n+')':'');
- $('full').disabled=$('copy').disabled=stale()||!n;$('command').hidden=true;$('feedback').textContent='';
+ const volume=salesData(all);
+ $('coverage').textContent=snapshot?volume.size.toLocaleString()+' of '+all.length.toLocaleString()+' base items have a sales estimate · '+n+' histories in this view · '+(all.length-volume.size).toLocaleString()+' unknown':'';
+ $('full').textContent='Copy full import';
+ $('legacy').disabled=$('copy').disabled=stale()||!n;
+ $('full').disabled=stale()||(!n&&!volume.size&&!Object.keys(flags).length);$('command').hidden=true;$('feedback').textContent='';
  $('total').textContent=snapshot?all.length.toLocaleString():'—';$('hits').textContent=snapshot?all.filter(r=>r.score).length:'—';
  $('stamp').textContent=snapshot?new Date(snapshot*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
 }
@@ -177,26 +190,47 @@ async function refresh(){
  finally{if(n===serial){$('load').disabled=false;draw()}}
 }
 // One line with numeric observations, category times and hex labels.
-function encodeImport(rows){
+// Sorted item ID deltas and hundredths of a unit/day. Five bits per character.
+function salesData(items){
+ const out=new Map();
+ for(const r of items)if(r.sold!=null)out.set(r.id,Math.min(out.get(r.id)??Infinity,Math.floor(r.sold*100+1e-7)));
+ return out;
+}
+function pack(items){
+ const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+ let last=0,encoded='';
+ function put(n){
+  while(n>=32){encoded+=alphabet[32+n%32];n=Math.floor(n/32)}
+  encoded+=alphabet[n];
+ }
+ for(const [id,sold] of [...salesData(items)].sort((a,b)=>a[0]-b[0])){
+  put(id-last);put(sold);last=id;
+ }
+ return encoded;
+}
+function encodeImport(rows,wide=false){
  const tokens=Object.keys(flags).sort().filter(k=>flags[k]>clock()-604800).map(k=>k+flags[k]).join(',')||'0';
- if(!rows.length&&tokens==='0')throw Error('No active updates.');
- const header=['KM3',$('region').value,$('market').value,$('side').value,rows.length?snapshot:clock(),rows.length,tokens].join(':');
+ if(!wide&&!rows.length&&tokens==='0')throw Error('No active updates.');
+ const header=['KM3',$('region').value,$('market').value,$('side').value,(wide||rows.length)?snapshot:clock(),rows.length,tokens].join(':');
  const nameHex=name=>Array.from(new TextEncoder().encode(name.replace(/[|\x00-\x1f\x7f]/g,'').slice(0,80)),byte=>byte.toString(16).padStart(2,'0')).join('');
- const body=[header,...rows.map(v=>[v.id,v.low,v.qty,v.sold==null?0:Math.floor(v.sold*100),v.target,...v.history.flat()].join(',')+':'+nameHex(v.name))].join(';')+(rows.length?'':';');
+ let body=[header,...rows.map(v=>[v.id,v.low,v.qty,v.sold==null?0:Math.floor(v.sold*100+1e-7),v.target,...v.history.flat()].join(',')+':'+nameHex(v.name))].join(';')+(rows.length?'':';');
  if(body.length>15980 || !/^[A-Za-z0-9:,;]+$/.test(body))throw Error('Cannot encode these rows. Narrow your search or refresh.');
+ if(wide)body='KM4:'+body+'!'+pack(all);
+ if(body.length>119980)throw Error('Export too large. Use Older KM for the shortlist.');
  let sum=0;
  for(let i=0;i<body.length;i++)sum=(sum*31+body.charCodeAt(i))%1000000007;
  return body+'#'+sum;
 }
-$('full').onclick=()=>copyPacket(false);
+$('full').onclick=()=>copyPacket(false,true);
+$('legacy').onclick=()=>copyPacket(false);
 $('updates').onclick=()=>copyPacket(true);
-async function copyPacket(only){
+async function copyPacket(only,wide=false){
  if(!only&&stale())return draw();
  const rows=only?[]:selection.filter(r=>r.score).slice(0,15),box=$('command');
- try{box.value=encodeImport(rows)}catch(e){$('feedback').textContent=e.message;return}
+ try{box.value=encodeImport(rows,wide)}catch(e){$('feedback').textContent=e.message;return}
  box.hidden=false;box.select();
  const hint='Type /km import in WoW. Paste the data into the import window, then click Import.';
- try{await navigator.clipboard.writeText(box.value);$('feedback').textContent=(only?'Updates copied. ':'Copied '+rows.length+' leads and current flags. ')+hint}
+ try{await navigator.clipboard.writeText(box.value);$('feedback').textContent=(only?'Updates copied. ':wide?'Copied '+salesData(all).size+' estimates, '+rows.length+' histories and alerts. ':'Copied '+rows.length+' leads and current flags. ')+hint}
  catch{$('feedback').textContent='Press Ctrl+C on the selected text. '+hint}
 };
 $('command').onclick=()=>$('command').select();
@@ -229,6 +263,7 @@ if(typeof location!=='undefined' && /^https?:$/.test(location.protocol)){
 }else $('share').hidden=true;
 setInterval(news,1200000);
 setInterval(refresh,3600000);
-setInterval(()=>{if(snapshot&&stale()){$('full').disabled=$('copy').disabled=true;$('command').hidden=true;$('feedback').textContent='';$('status').textContent='Stale snapshot. Copy disabled.'}},60000);
+setInterval(()=>{if(snapshot&&stale()){$('legacy').disabled=$('full').disabled=$('copy').disabled=true;$('command').hidden=true;$('feedback').textContent='';$('status').textContent='Stale snapshot. Copy disabled.'}},60000);
 refresh();
 </script></body></html>
+
