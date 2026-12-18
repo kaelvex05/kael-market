@@ -1,12 +1,70 @@
 {
-  "checked": {},
+  "checked": {
+    "Blizzard": 1797584471
+  },
   "posts": [
     {
       "ts": 1797465600,
       "title": "Forever hotfixes · December 17, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
       "source": "Blizzard",
-      "codes": "HMR"
+      "codes": "FHMR"
+    },
+    {
+      "ts": 1797379200,
+      "title": "Forever hotfixes · December 16, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
+      "source": "Blizzard",
+      "codes": ""
+    },
+    {
+      "ts": 1797292800,
+      "title": "Forever hotfixes · December 15, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
+      "source": "Blizzard",
+      "codes": ""
+    },
+    {
+      "ts": 1797206400,
+      "title": "Forever hotfixes · December 14, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
+      "source": "Blizzard",
+      "codes": ""
+    },
+    {
+      "ts": 1796947200,
+      "title": "Forever hotfixes · December 11, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
+      "source": "Blizzard",
+      "codes": "AEHLM"
+    },
+    {
+      "ts": 1796860800,
+      "title": "Forever hotfixes · December 10, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
+      "source": "Blizzard",
+      "codes": "A"
+    },
+    {
+      "ts": 1796774400,
+      "title": "Forever hotfixes · December 9, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
+      "source": "Blizzard",
+      "codes": ""
+    },
+    {
+      "ts": 1796692786,
+      "title": "WoW: Forever Hotfixes - December 17, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040/20",
+      "source": "Blizzard",
+      "codes": "L"
+    },
+    {
+      "ts": 1796436811,
+      "title": "WoW: Forever Hotfixes - December 17, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040/19",
+      "source": "Blizzard",
+      "codes": ""
     }
   ]
 }
