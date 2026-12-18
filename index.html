@@ -45,7 +45,7 @@ th{z-index:2}th:first-child{z-index:3;background:#1b2a3b}
 <section id="news"><div class="split"><h2>Forever market alerts</h2><small id="health" role="status"></small><button id="updates" disabled>Copy updates</button></div>
 <div class="gold" id="impact"></div><p id="advice"></p>
 <details><summary>Recent posts and sources</summary><p>Scheduled every 20 minutes. Keyword matches are estimates. Open the source for exact changes and exceptions. Times above show the last successful checks in your time zone.</p><div id="bulletins"></div></details></section>
-<div class="toolbar"><div class="bar"><input type="search" id="filter" placeholder="Search item or ID" aria-label="Search item or ID"><select id="view" aria-label="Filter results"><option value="top">Leads</option><option value="all">All base items</option></select></div><div class="bar"><button id="copy" disabled>Copy IDs only</button><button id="full" class="primary" disabled>Copy full import</button></div></div>
+<div class="toolbar"><div class="bar"><input type="search" id="filter" placeholder="Search item or ID" aria-label="Search item or ID"><select id="view" aria-label="Filter results"><option value="top">Leads</option><option value="all">All base items</option><option value="risk">Flagged items</option></select></div><div class="bar"><button id="copy" disabled>Copy IDs only</button><button id="full" class="primary" disabled>Copy full import</button></div></div>
 <p>In KM 0.9.3, use <strong>/km import</strong> and paste the full import for alerts and up to 15 leads with 21 days of available history. <strong>Copy updates</strong> brings in alerts alone. Reopen them with <strong>/km news</strong>.</p>
 <div id="feedback" role="status" class="good"></div>
 <input id="command" aria-label="Data to copy for WoW" readonly hidden>
@@ -114,8 +114,9 @@ function weigh(){
   const label=v.name.toLowerCase();
   const hits=picked.filter(([c,,,keys])=>c==='H'&&herbs.has(v.id)||keys.some(k=>label.includes(k)));
   v.risk=hits.map(r=>r[1]).join(', ');
+  v.paused=hits.some(r=>'HMA'.includes(r[0]));
   v.baseScore??=v.score;
-  v.score=v.baseScore*(hits.some(r=>'HMA'.includes(r[0]))?0:hits.length ? .25 : 1);
+  v.score=v.baseScore*(v.paused?0:hits.length ? .25 : 1);
   if(v.risk)matches++;
  }
  all.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
@@ -123,24 +124,24 @@ function weigh(){
  const c=bulletin.checked;
  $('health').textContent=(offline?'Offline · last known alerts only · ':'')+'Hotfixes '+fresh(c.Blizzard)+' · Staff posts '+fresh(c.Blue);
  $('impact').textContent=picked.length?matches.toLocaleString()+' possible matches · '+picked.map(r=>r[1]).join(' / '):'No active category matches in the last seven days.';
- $('advice').textContent=(flags.H===1797465600?'Dec 17 · More herbs and bonus Black Lotus may lower flask and elixir costs. Mana potion drops also increased. ':'')+'KM pauses matching herbs and alchemy leads for seven days. Other matches rank lower. Check All base items for flagged rows.';
+ $('advice').textContent=(flags.H===1797465600?'Dec 17 · More herbs and bonus Black Lotus may lower flask and elixir costs. Mana potion drops also increased. ':'')+'KM pauses matching herbs and alchemy leads for seven days. Other matches rank lower. Choose Flagged items to review matches.';
  const box=$('bulletins');box.replaceChildren();
- for(const p of bulletin.posts.slice(0,14)){
+ for(const p of bulletin.posts.slice(0,48)){
   const line=document.createElement('p'),a=document.createElement('a');
   a.href=p.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=p.title;
-  line.append(a,' · '+(p.source||'Blizzard')+' · '+new Date(p.ts*1000).toISOString().slice(0,10)+' UTC · '+(rules.filter(r=>p.codes.includes(r[0])).map(r=>r[1]).join(', ')||'No category match'));box.append(line);
+  line.append(a,' · '+(p.source||'Blizzard')+' · '+new Date(p.ts*1000).toISOString().slice(0,10)+' UTC'+(p.changed?' (edited '+newsDate(p.changed)+')':'')+' · '+(rules.filter(r=>p.codes.includes(r[0])).map(r=>r[1]).join(', ')||'No category match'));box.append(line);
  }
  $('updates').disabled=!picked.length;
 }
 function draw(){
  weigh();
  const search=$('filter').value.trim().toLowerCase(),lead=$('view').value==='top';
- selection=all.filter(r=>(!lead||r.score>0)&&(!search||r.name.toLowerCase().includes(search)||String(r.id)===search));
+ selection=all.filter(r=>($('view').value!=='risk'||r.risk)&&(!lead||r.score>0)&&(!search||r.name.toLowerCase().includes(search)||String(r.id)===search));
  const list=$('rows');list.replaceChildren();
  page=Math.max(0,Math.min(page,Math.ceil(selection.length/60)-1));
  for(const v of selection.slice(page*60,page*60+60)){
   const tr=list.insertRow(),link=document.createElement('a');link.href=site+'/forever/item/'+v.id;link.textContent=v.name;link.target='_blank';link.rel='noopener';const nameCell=tr.insertCell();nameCell.append(link);
-  if(v.risk){const note=document.createElement('span');note.className='risk';note.textContent='Check update · '+v.risk;nameCell.append(note)}
+  if(v.risk){const note=document.createElement('span');note.className='risk';note.textContent=(v.paused?'Paused · ':'Lower priority · ')+v.risk;nameCell.append(note)}
   [money(v.low),money(v.mid),money(v.target),pct(v.roi),v.qty.toLocaleString(),v.sold==null?'—':v.sold.toFixed(1),pct(v.trend)].forEach((value,i)=>{const cell=tr.insertCell();cell.textContent=value;if(i===3&&v.score)cell.className='good'});
  }
  $('count').textContent=selection.length+' results · Page '+(page+1)+' of '+Math.max(1,Math.ceil(selection.length/60));
@@ -211,7 +212,7 @@ $('next').onclick=()=>{page++;draw();$('rows').parentElement.parentElement.scrol
 $('back').onclick=()=>{page--;draw();$('rows').parentElement.parentElement.scrollTop=0};
 for(const id of ['side','region','market'])$(id).onchange=refresh;
 $('load').onclick=refresh;
-const choices={region:['us','eu'],market:['normal','pvp','rp','rppvp'],side:['horde','alliance'],view:['top','all']};
+const choices={region:['us','eu'],market:['normal','pvp','rp','rppvp'],side:['horde','alliance'],view:['top','all','risk']};
 if(typeof location!=='undefined' && /^https?:$/.test(location.protocol)){
  const incoming=new URLSearchParams(location.search);
  for(const [id,values] of Object.entries(choices)){
