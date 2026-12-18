@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Compare WoW Forever auction prices with recent daily lows and find items worth checking in game.">
+<title>Kael Market · Forever watchlist</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e1ebf5;background:#0a111b;font:15px/1.5 "Segoe UI",sans-serif;--teal:#62e0c2;--gold:#ffcd85;--faint:#a4b4ca;--edge:#263748}
+main{margin:auto;max-width:1250px;padding:25px 4vw}header,.bar,.toolbar,footer,.split{display:flex;align-items:center;flex-wrap:wrap;gap:14px;justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--edge)}
+.brand{font-weight:750;letter-spacing:2px;font-size:17px}.brand span,.good,a{color:var(--teal)}a{text-underline-offset:4px}
+.brand small,small,label,.sub,footer,p{font-size:13px;color:var(--faint)}.brand small{font-weight:500;margin-left:10px}
+select,button,input{border:1px solid #33465b;border-radius:6px;background:#121f30;color:#e1ebf5;padding:10px 14px;font:inherit;max-width:100%}
+button,select{cursor:pointer}button:hover,select:hover{border-color:var(--teal)}button:disabled{opacity:.52;cursor:default}
+button.primary{background:var(--teal);color:#09221f;font-weight:650;border:0}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1px;margin:22px 0 2px}
+h2{font-size:18px;font-weight:600;margin:0}p{margin:6px 0 14px}.summary{padding:15px 0 20px;display:flex;gap:36px;flex-wrap:wrap}
+.summary b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.summary small,th{text-transform:uppercase;font-size:11px;font-weight:600;letter-spacing:1.2px}
+.toolbar{padding:14px 0;border-top:1px solid var(--edge)}.table{overflow:auto;max-height:57vh;background:#101b29;border-radius:8px;border:1px solid var(--edge)}
+table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:#1b2a3b;color:#b5c4d6}td,th{padding:12px 15px;border-bottom:1px solid var(--edge)}
+td:first-child,th:first-child{text-align:left}td:first-child a{color:#f3f7ff;text-decoration:none;font-weight:550}td:first-child a:hover{text-decoration:underline}td:nth-child(2),.gold{color:var(--gold)}tr:hover{background:#162537}
+#status{margin:8px 0;max-width:820px}#empty{padding:35px 16px;text-align:center;color:var(--faint)}
+#command{width:100%;font:14px Consolas,monospace;color:var(--teal);margin-top:8px}
+footer{padding-top:18px;margin-top:22px;border-top:1px solid var(--edge)}details{color:var(--faint);font-size:13px;margin-top:15px}summary{cursor:pointer}
+@media(max-width:600px){main{padding:18px}.summary{gap:15px}.bar{gap:6px}.brand small{display:none}button,select,input{font-size:14px;padding:9px}}
+body{font-size:1rem}.brand small,footer,p,details{font-size:.875rem}
+.summary small,th{font-size:.8125rem;letter-spacing:.06em}
+select{appearance:none;padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,#a4b4ca 50%),linear-gradient(135deg,#a4b4ca 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+#shareLink{width:100%;margin-top:10px}#shareStatus{font-size:.875rem;color:var(--teal)}
+.table{scrollbar-color:#40536a #101b29}td:first-child,th:first-child{position:sticky;left:0;background:#101b29;box-shadow:1px 0 var(--edge)}
+th{z-index:2}th:first-child{z-index:3;background:#1b2a3b}
+@media(max-width:700px){.summary{display:grid;grid-template-columns:1fr 1fr}.summary b{font-size:1.1rem}td,th{padding:10px}td:first-child{max-width:42vw;white-space:normal}#filter{min-width:0;flex:1}.toolbar .bar{width:100%}}
+</style></head><body>
+<main>
+<header><div class="brand"><span>KAEL</span> MARKET <small>WOW FOREVER</small></div>
+<div class="bar"><select aria-label="Region" id="region"><option value="us">US</option><option value="eu">EU</option></select>
+<select aria-label="Market" id="market"><option value="normal">PvE</option><option value="pvp">PvP</option><option value="rp">RP</option><option value="rppvp">RP-PvP</option></select>
+<select aria-label="Faction" id="side"><option value="horde">Horde</option><option value="alliance">Alliance</option></select>
+<button id="load">Refresh</button><button id="share" title="Share region, market, faction and view">Copy market link</button></div></header>
+<div id="shareStatus" role="status"></div><input id="shareLink" aria-label="Shareable market URL" readonly hidden>
+<h1>What’s worth checking?</h1>
+<div class="split"><div id="status" role="status">Loading hourly data…</div><a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a></div>
+<div class="summary"><div><small>Snapshot · local time</small><b id="stamp">—</b></div><div><small>Base items</small><b id="total">—</b></div><div><small>Leads</small><b id="hits" class="good">—</b></div><div><small>Minimum ROI</small><b>15%</b></div></div>
+<div class="toolbar"><div class="bar"><input type="search" id="filter" placeholder="Search item or ID" aria-label="Search item or ID"><select id="view" aria-label="Filter results"><option value="top">Leads</option><option value="all">All base items</option></select></div><button id="copy" class="primary" disabled>Copy top 15 for /km</button></div>
+<div class="table"><table><thead><tr><th>Item</th><th>Low</th><th>21d median low</th><th>Target</th><th>Est. ROI</th><th>Listed</th><th>Est. sold/day</th><th>Trend</th></tr></thead><tbody id="rows"></tbody></table><div id="empty">Waiting for the first snapshot.</div></div>
+<div class="split"><p id="count"></p><div class="bar"><button id="back">Previous</button><button id="next">Next</button></div></div>
+<input id="command" aria-label="WoW watchlist command" readonly hidden>
+<p>Anyone can browse these prices. If you use Kael Market in WoW, copy the top leads into chat and open Pinned after a fresh auction scan. Check the live price and quantity before buying.</p>
+<details><summary>How the watchlist works</summary><p>Rankings compare the lowest buyout with up to 21 prior UTC days. A conservative target uses the lower of the median daily low and the latest two-day average, discounted for volatility and oversupply. ROI includes a 5% AH fee assumption and 3% reserve. Trend compares the latest two observations with the earlier median. Prices are per unit in gold, silver and copper.</p><p>Sold/day is a regional TSM estimate from Umbral Market. Missing sales data has a neutral weight. Leads require at least three prior days, normal supply, a 15% spread after costs and stable enough prices. Equipment and variants are excluded from leads. The in-game depth check uses separate Auctionator history, your gold balance and actual price tiers, so results may differ.</p></details>
+<footer><span>Hourly research only · No account data sent · Keep this tab open for hourly updates</span><a href="https://umbralmarket.com/forever/developers" target="_blank" rel="noopener">Feed documentation</a></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), site="https://umbralmarket.com", base=site+"/api/forever/v1/";
+const med=a=>{let b=a.slice().sort((x,y)=>x-y),n=b.length;return n?(b[Math.floor(n/2)]+b[Math.floor((n-1)/2)])/2:null};
+function rank(feed,hist){
+ const col=Object.fromEntries(feed.fields.map((f,i)=>[f,i])),p=hist.fields.indexOf('minp'),q=hist.fields.indexOf('qty');
+ if(p<0||q<0||!['id','name','bkey','sfx','minp','qty','cls'].every(k=>k in col))throw Error('Unexpected price fields');
+ const day=Math.floor(feed.ts/86400)*86400, data=[];
+ for(const row of feed.rows){
+  const id=Number(row[col.id]),low=Number(row[col.minp]),qty=Number(row[col.qty]);
+  if(!Number.isSafeInteger(id)||id>=1e7||id<=0||row[col.bkey]||row[col.sfx]||!(low>0&&qty>0))continue;
+  const sold=row[col.sold_per_day]==null?null:Number(row[col.sold_per_day]);
+  const v={id,name:String(row[col.name]),low,qty,sold,score:0};data.push(v);
+  const obs=(hist.items[id]||[]).map((r,i)=>r&&[hist.days[i],r[p],r[q]]).filter(r=>r&&r[0]<day&&r[0]>=day-21*86400&&r[1]>0);
+  const a=obs.map(r=>r[1]),sq=obs.map(r=>r[2]).filter(n=>n>0);
+  v.mid=med(a);
+  if(a.length<3||obs.at(-1)[0]<day-7*86400||sq.length<2)continue;
+  const recent=med(a.slice(-2)),vol=med(a.map(x=>Math.abs(x/v.mid-1))),stock=med(sq),supply=qty/stock;
+  v.trend=recent/med(a.slice(0,-2))-1;
+  v.target=Math.floor(Math.min(v.mid,recent)*(1-Math.min(.25,.04+.35*vol+.04*Math.max(0,supply-1))));
+  const net=Math.floor(v.target*.92);v.roi=net/low-1;
+  if([2,4].includes(+row[col.cls])||stock<10||qty<2||supply>3||vol>.40||v.trend<-.30||v.roi<.15||(sold!=null&&sold<10))continue;
+  const weight=Math.sqrt(Math.min(100,stock))*Math.min(1,a.length/6)/((1+3*vol)*Math.max(1,supply));
+  v.score=Math.min(1,v.roi)*Math.sqrt(net-low)*weight*(sold==null?1:Math.sqrt(Math.min(2,Math.max(.05,sold/stock))));
+ }
+ return data.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+}
+const money=n=>n==null?'—':(n>=10000?Math.floor(n/10000)+'g ':'')+(n>=100?Math.floor(n/100)%100+'s ':'')+Math.floor(n%100)+'c';
+const pct=n=>n==null?'—':(n>0?'+':'')+(n*100).toFixed(1)+'%';
+let all=[],page=0,snapshot=0,selection=[],serial=0;
+function stale(){return !snapshot||Date.now()/1000-snapshot>7200||snapshot>Date.now()/1000+300}
+function draw(){
+ const search=$('filter').value.trim().toLowerCase(),lead=$('view').value==='top';
+ selection=all.filter(r=>(!lead||r.score>0)&&(!search||r.name.toLowerCase().includes(search)||String(r.id)===search));
+ const list=$('rows');list.replaceChildren();
+ page=Math.max(0,Math.min(page,Math.ceil(selection.length/60)-1));
+ for(const v of selection.slice(page*60,page*60+60)){
+  const tr=list.insertRow(),link=document.createElement('a');link.href=site+'/forever/item/'+v.id;link.textContent=v.name;link.target='_blank';link.rel='noopener';tr.insertCell().append(link);
+  [money(v.low),money(v.mid),money(v.target),pct(v.roi),v.qty.toLocaleString(),v.sold==null?'—':v.sold.toFixed(1),pct(v.trend)].forEach((value,i)=>{const cell=tr.insertCell();cell.textContent=value;if(i===3&&v.score)cell.className='good'});
+ }
+ $('count').textContent=selection.length+' results · Page '+(page+1)+' of '+Math.max(1,Math.ceil(selection.length/60));
+ $('back').disabled=!page;$('next').disabled=(page+1)*60>=selection.length;
+ $('empty').hidden=!!selection.length;$('empty').textContent=all.length?'No matches. Try All base items.':'No snapshot loaded.';
+ $('copy').disabled=stale()||!selection.some(v=>v.score);$('command').hidden=true;
+ $('total').textContent=snapshot?all.length.toLocaleString():'—';$('hits').textContent=snapshot?all.filter(r=>r.score).length:'—';
+ $('stamp').textContent=snapshot?new Date(snapshot*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
+}
+async function get(path){
+ const response=await fetch(base+path,{credentials:'omit',signal:AbortSignal.timeout(45000)});
+ if(!response.ok)throw Error('HTTP '+response.status);return response.json();
+}
+async function refresh(){
+ const n=++serial,reg=$('region').value,side=$('side').value,m=$('market').value;
+ $('load').disabled=true;$('status').textContent='Reading the latest market and price history…';
+ all=[];snapshot=0;page=0;draw();
+ try{
+  const houses=await get('houses?region='+reg);
+  const set=houses.sets.find(x=>x.ruleset===m||m==='normal'&&String(x.label).toLowerCase()==='pve');
+  if(!set||!set.houses[side])throw Error('Market unavailable');
+  const house=+set.houses[side];
+  const [feed,hist]=await Promise.all([get('items?region='+reg+'&set='+encodeURIComponent(set.set)+'&faction='+side),get('history?region='+reg+'&house='+house)]);
+  if(n!==serial)return;
+  if(![feed,hist].every(x=>+x.house===house&&x.region===reg&&x.faction===side)||!(+feed.ts>0))throw Error('Market or timestamp mismatch');
+  all=rank(feed,hist);snapshot=+feed.ts;
+  $('status').textContent=stale()?'Stale snapshot. Copy disabled until the feed catches up.':'Hourly snapshot. Verify the market and prices in WoW before buying.';
+  if(set.confirmed===false)$('status').textContent+=' Market label inferred by provider.';
+ }catch(e){if(n===serial)$('status').textContent='Feed unavailable ('+e.message+'). Retry later or use /km scan in WoW. No sample prices shown.'}
+ finally{if(n===serial){$('load').disabled=false;draw()}}
+}
+$('copy').onclick=async()=>{
+ if(stale())return draw();
+ const cmd='/km watch '+selection.filter(r=>r.score).slice(0,15).map(r=>r.id).join(',');
+ const box=$('command');box.value=cmd;box.hidden=false;box.select();
+ try{await navigator.clipboard.writeText(cmd);$('status').textContent='Copied. Paste into WoW chat to add the IDs to Pinned.'}
+ catch{$('status').textContent='Press Ctrl+C to copy the selected command below.'}
+};
+$('filter').oninput=$('view').onchange=()=>{page=0;draw()};
+$('next').onclick=()=>{page++;draw();$('rows').parentElement.parentElement.scrollTop=0};
+$('back').onclick=()=>{page--;draw();$('rows').parentElement.parentElement.scrollTop=0};
+for(const id of ['side','region','market'])$(id).onchange=refresh;
+$('load').onclick=refresh;
+const choices={region:['us','eu'],market:['normal','pvp','rp','rppvp'],side:['horde','alliance'],view:['top','all']};
+if(typeof location!=='undefined' && /^https?:$/.test(location.protocol)){
+ const incoming=new URLSearchParams(location.search);
+ for(const [id,values] of Object.entries(choices)){
+  if(values.includes(incoming.get(id)))$(id).value=incoming.get(id);
+  $(id).addEventListener('change',()=>{$('shareLink').hidden=true;$('shareStatus').textContent=''});
+ }
+ $('share').onclick=async()=>{
+  const dest=new URL(location.pathname,location.origin);
+  for(const id of Object.keys(choices))dest.searchParams.set(id,$(id).value);
+  const box=$('shareLink');box.value=dest.href;box.hidden=true;
+  try{await navigator.clipboard.writeText(dest.href);$('shareStatus').textContent='Market link copied. It opens the latest prices for this market and view. Search text stays private.'}
+  catch{box.hidden=false;box.select();$('shareStatus').textContent='Copy this market link to share the current market and view.'}
+ };
+}else $('share').hidden=true;
+setInterval(refresh,3600000);
+setInterval(()=>{if(snapshot&&stale()){$('copy').disabled=true;$('status').textContent='Stale snapshot. Copy disabled.'}},60000);
+refresh();
+</script></body></html>
