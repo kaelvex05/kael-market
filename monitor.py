@@ -42,6 +42,8 @@ def record(stamp,title,url,body,source):
 def forum():
     topic=json.loads(get(TOPIC+".json"))
     if "forever" not in topic["title"].lower():raise ValueError("wrong topic")
+    return dated(topic,TOPIC)
+def dated(topic,link):
     rows=[]
     for p in topic["post_stream"]["posts"]:
         if p["post_number"]!=1 and not p.get("staff") and not p.get("moderator") and not p.get("admin"):continue
@@ -49,10 +51,10 @@ def forum():
             parts=re.split(r"((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 20\d{2})",plain(p["cooked"]))
             for i in range(1,min(len(parts)-1,15),2):
                 ts=int(datetime.strptime(parts[i],"%B %d, %Y").replace(tzinfo=timezone.utc).timestamp())
-                rows.append(record(ts,"Forever hotfixes · "+parts[i],TOPIC,parts[i+1],"Blizzard"))
+                rows.append(record(ts,"Forever hotfixes · "+parts[i],link,parts[i+1],"Blizzard"))
         else:
-            rows.append(record(iso(p["created_at"]),topic["title"],TOPIC+"/"+str(p["post_number"]),p["cooked"],"Blizzard"))
-    if not rows:raise ValueError("no staff posts")
+            rows.append(record(iso(p["created_at"]),topic["title"],link+"/"+str(p["post_number"]),p["cooked"],"Blizzard"))
+    if not any(p["url"]==link for p in rows):raise ValueError("dated hotfix format changed")
     return rows
 def blues():
     base="https://us.forums.blizzard.com/en/wow/"
@@ -63,14 +65,30 @@ def blues():
     print("Forum category",cat,"read",len(topics),"entries, known staff",len(staff))
     rows=[]
     if not topics:raise ValueError("empty forum category")
+    examined=0
     for item in topics:
         if item["id"]==2403040 or not item.get("posters"):continue
         if not (any(author["user_id"] in staff for author in item["posters"]) or item.get("pinned") or "forever" in item["title"].lower()):continue
         link=FORUM+str(int(item["id"]))
-        doc=json.loads(get(link+".json"))
-        for p in doc["post_stream"]["posts"]:
+        try:
+            doc=json.loads(get(link+".json"))
+        except (OSError,ValueError) as error:
+            print("Thread unavailable",item["id"],type(error).__name__)
+            continue
+        examined+=1
+        posts=doc["post_stream"]["posts"]
+        if not posts:continue
+        author=posts[0]
+        if (author.get("staff") or author.get("moderator") or author.get("admin")) and "hotfix" in doc["title"].lower():
+            try:
+                rows.extend(dated(doc,link))
+                continue
+            except ValueError:
+                pass  # Undated announcements still use the staff post timestamp.
+        for p in posts:
             if not (p.get("staff") or p.get("moderator") or p.get("admin")):continue
             rows.append(record(iso(p.get("updated_at") or p["created_at"]),doc["title"],link+"/"+str(int(p["post_number"])),p["cooked"],"Blizzard staff"))
+    if not examined:raise ValueError("no candidate threads readable")
     return rows
 def update(old,now):
     rows=old.get("posts",[])[:]
