@@ -30,6 +30,7 @@ select{appearance:none;padding-right:32px;background-image:linear-gradient(45deg
 .table{scrollbar-color:#40536a #101b29}td:first-child,th:first-child{position:sticky;left:0;background:#101b29;box-shadow:1px 0 var(--edge)}
 th{z-index:2}th:first-child{z-index:3;background:#1b2a3b}
 @media(max-width:700px){.summary{display:grid;grid-template-columns:1fr 1fr}.summary b{font-size:1.1rem}td,th{padding:10px}td:first-child{max-width:42vw;white-space:normal}#filter{min-width:0;flex:1}.toolbar .bar{width:100%}}
+#news{padding:14px 16px;border:1px solid var(--edge);background:#101b29;border-radius:8px;margin-bottom:15px}#news p{margin:5px 0}#news details{margin:6px 0 0}.risk{display:block;color:var(--gold);font-size:.813rem;margin-top:3px}
 </style></head><body>
 <main>
 <header><div class="brand"><span>KAEL</span> MARKET <small>WOW FOREVER</small></div>
@@ -41,8 +42,11 @@ th{z-index:2}th:first-child{z-index:3;background:#1b2a3b}
 <h1>What’s worth checking?</h1>
 <div class="split"><div id="status" role="status">Loading hourly data…</div><a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a></div>
 <div class="summary"><div><small>Snapshot · local time</small><b id="stamp">—</b></div><div><small>Base items</small><b id="total">—</b></div><div><small>Leads</small><b id="hits" class="good">—</b></div><div><small>Minimum ROI</small><b>15%</b></div></div>
+<section id="news"><div class="split"><h2>Forever market alerts</h2><small id="health" role="status"></small><button id="updates" disabled>Copy updates</button></div>
+<div class="gold" id="impact"></div><p id="advice"></p>
+<details><summary>Recent posts and sources</summary><p>Scheduled every 20 minutes. Keyword matches are estimates. Open the source for exact changes and exceptions. Times above show the last successful checks in your time zone.</p><div id="bulletins"></div></details></section>
 <div class="toolbar"><div class="bar"><input type="search" id="filter" placeholder="Search item or ID" aria-label="Search item or ID"><select id="view" aria-label="Filter results"><option value="top">Leads</option><option value="all">All base items</option></select></div><div class="bar"><button id="copy" disabled>Copy IDs only</button><button id="full" class="primary" disabled>Copy full import</button></div></div>
-<p>In Kael Market 0.9.2 or later, type <strong>/km import</strong>, paste into the window and click <strong>Import</strong>. Includes up to 15 matching leads with 21 days of available history. For 0.9.1, use Copy IDs only and paste into chat.</p>
+<p>In KM 0.9.3, use <strong>/km import</strong> and paste the full import for alerts and up to 15 leads with 21 days of available history. <strong>Copy updates</strong> brings in alerts alone. Reopen them with <strong>/km news</strong>.</p>
 <div id="feedback" role="status" class="good"></div>
 <input id="command" aria-label="Data to copy for WoW" readonly hidden>
 <div class="table"><table><thead><tr><th>Item</th><th>Low</th><th>21d median low</th><th>Target</th><th>Est. ROI</th><th>Listed</th><th>Est. sold/day</th><th>Trend</th></tr></thead><tbody id="rows"></tbody></table><div id="empty">Waiting for the first snapshot.</div></div>
@@ -83,13 +87,60 @@ const money=n=>n==null?'—':(n>=10000?Math.floor(n/10000)+'g ':'')+(n>=100?Math
 const pct=n=>n==null?'—':(n>0?'+':'')+(n*100).toFixed(1)+'%';
 let all=[],page=0,snapshot=0,selection=[],serial=0;
 function stale(){return !snapshot||Date.now()/1000-snapshot>7200||snapshot>Date.now()/1000+300}
+const rules=[["H","Herbalism","Herb supply may change. Check Black Lotus and alchemy costs.",["herb","lotus","marefoil","demonsage","dreamfoil","silversage","icecap","gromsblood","golden sansam","plaguebloom","peacebloom","flask","potion","elixir"]],["M","Mana potions","Mana potions may see a supply shift.",["mana potion"]],["A","Alchemy","Check potion, flask and elixir costs.",["potion","flask","elixir","alchemy"]],["O","Mining","Check ore and smelted bar prices.",[" ore"," bar","mining","smelting"]],["L","Leather","Skinning changes may affect leather and hides.",["leather"," hide","skinning"]],["C","Cloth","Review cloth availability and tailoring costs.",["cloth","mageweave","bolt of "]],["E","Enchanting","Review enchanting materials and disenchant yields.",["dust","essence","shard","crystal","enchant"]],["F","Food & fishing","Check fish, cooked food and ingredients.",["fish","meat","steak","squid","clam","salmon","snapper","eel","stew","cooking"]],["R","Recipes","Check recipe availability or binding before resale.",["recipe:","formula:","plans:","schematic:","pattern:"]],["G","Auction fees","Check auction fees before trusting net margins.",[""]]];
+const herbs=new Set([2447,765,2449,785,2450,2452,2453,3355,3369,3356,3357,3358,3818,3819,3820,3821,4625,8831,8836,8838,8839,8845,8846,13463,13464,13465,13466,13467,13468,248821,248822]);
+let bulletin={"checked":{},"posts":[{"ts":1797465600,"title":"Forever hotfixes · December 17, 2026","url":"https://us.forums.blizzard.com/en/wow/t/2403040","source":"Blizzard","codes":"HMR"}]},offline=true,flags={},newsSerial=0;
+const clock=()=>Math.floor(Date.now()/1000);
+const newsDate=t=>new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+async function news(){
+ const ticket=++newsSerial;
+ try{
+  const r=await fetch('https://raw.githubusercontent.com/kaelvex05/kael-market/market-news/news.json?t='+Math.floor(clock()/300),{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw Error();
+  const data=await r.json();
+  if(!Array.isArray(data.posts)||!data.checked||ticket!==newsSerial)throw Error();
+  const posts=data.posts.filter(p=>Number.isInteger(p.ts)&&p.ts<=clock()+300&&typeof p.title==='string'&&/^[HMAOLCEFRG]*$/.test(p.codes)&&/^https:\/\/(?:(?:us|eu)\.forums\.blizzard\.com\/en\/wow\/t\/|www\.warcrafttavern\.com\/blue-tracker\/)/.test(p.url));
+  bulletin={checked:data.checked,posts};offline=false;
+ }catch{if(ticket!==newsSerial)return;offline=true}
+ draw();
+}
+function weigh(){
+ const now=clock(),active=bulletin.posts.map(p=>({...p,ts:Number.isInteger(p.changed)&&p.changed<=now+300?Math.max(p.ts,p.changed):p.ts})).filter(p=>p.ts>now-604800);
+ flags={};
+ for(const p of active)for(const c of p.codes)flags[c]=Math.max(flags[c]||0,p.ts);
+ const picked=rules.filter(r=>flags[r[0]]);
+ let matches=0;
+ for(const v of all){
+  const label=v.name.toLowerCase();
+  const hits=picked.filter(([c,,,keys])=>c==='H'&&herbs.has(v.id)||keys.some(k=>label.includes(k)));
+  v.risk=hits.map(r=>r[1]).join(', ');
+  v.baseScore??=v.score;
+  v.score=v.baseScore*(hits.some(r=>'HMA'.includes(r[0]))?0:hits.length ? .25 : 1);
+  if(v.risk)matches++;
+ }
+ all.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+ const fresh=t=>t?newsDate(t)+(now-t>5400?' (delayed)':''):'unavailable';
+ const c=bulletin.checked;
+ $('health').textContent=(offline?'Offline · last known alerts only · ':'')+'Hotfixes '+fresh(c.Blizzard)+' · Staff posts '+fresh(c.Blue);
+ $('impact').textContent=picked.length?matches.toLocaleString()+' possible matches · '+picked.map(r=>r[1]).join(' / '):'No active category matches in the last seven days.';
+ $('advice').textContent=(flags.H===1797465600?'Dec 17 · More herbs and bonus Black Lotus may lower flask and elixir costs. Mana potion drops also increased. ':'')+'KM pauses matching herbs and alchemy leads for seven days. Other matches rank lower. Check All base items for flagged rows.';
+ const box=$('bulletins');box.replaceChildren();
+ for(const p of bulletin.posts.slice(0,14)){
+  const line=document.createElement('p'),a=document.createElement('a');
+  a.href=p.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=p.title;
+  line.append(a,' · '+(p.source||'Blizzard')+' · '+new Date(p.ts*1000).toISOString().slice(0,10)+' UTC · '+(rules.filter(r=>p.codes.includes(r[0])).map(r=>r[1]).join(', ')||'No category match'));box.append(line);
+ }
+ $('updates').disabled=!picked.length;
+}
 function draw(){
+ weigh();
  const search=$('filter').value.trim().toLowerCase(),lead=$('view').value==='top';
  selection=all.filter(r=>(!lead||r.score>0)&&(!search||r.name.toLowerCase().includes(search)||String(r.id)===search));
  const list=$('rows');list.replaceChildren();
  page=Math.max(0,Math.min(page,Math.ceil(selection.length/60)-1));
  for(const v of selection.slice(page*60,page*60+60)){
-  const tr=list.insertRow(),link=document.createElement('a');link.href=site+'/forever/item/'+v.id;link.textContent=v.name;link.target='_blank';link.rel='noopener';tr.insertCell().append(link);
+  const tr=list.insertRow(),link=document.createElement('a');link.href=site+'/forever/item/'+v.id;link.textContent=v.name;link.target='_blank';link.rel='noopener';const nameCell=tr.insertCell();nameCell.append(link);
+  if(v.risk){const note=document.createElement('span');note.className='risk';note.textContent='Check update · '+v.risk;nameCell.append(note)}
   [money(v.low),money(v.mid),money(v.target),pct(v.roi),v.qty.toLocaleString(),v.sold==null?'—':v.sold.toFixed(1),pct(v.trend)].forEach((value,i)=>{const cell=tr.insertCell();cell.textContent=value;if(i===3&&v.score)cell.className='good'});
  }
  $('count').textContent=selection.length+' results · Page '+(page+1)+' of '+Math.max(1,Math.ceil(selection.length/60));
@@ -106,6 +157,7 @@ async function get(path){
  if(!response.ok)throw Error('HTTP '+response.status);return response.json();
 }
 async function refresh(){
+ news();
  const n=++serial,reg=$('region').value,side=$('side').value,m=$('market').value;
  $('load').disabled=true;$('status').textContent='Reading the latest market and price history…';
  all=[];snapshot=0;page=0;draw();
@@ -123,23 +175,27 @@ async function refresh(){
  }catch(e){if(n===serial)$('status').textContent='Feed unavailable ('+e.message+'). Retry later or use /km scan in WoW. No sample prices shown.'}
  finally{if(n===serial){$('load').disabled=false;draw()}}
 }
-// ASCII, one line. The checksum detects incomplete pastes. No scripts or item names.
+// One line with numeric observations, category times and hex labels.
 function encodeImport(rows){
- const header=['KM2',$('region').value,$('market').value,$('side').value,snapshot,rows.length].join(':');
+ const tokens=Object.keys(flags).sort().filter(k=>flags[k]>clock()-604800).map(k=>k+flags[k]).join(',')||'0';
+ if(!rows.length&&tokens==='0')throw Error('No active updates.');
+ const header=['KM3',$('region').value,$('market').value,$('side').value,rows.length?snapshot:clock(),rows.length,tokens].join(':');
  const nameHex=name=>Array.from(new TextEncoder().encode(name.replace(/[|\x00-\x1f\x7f]/g,'').slice(0,80)),byte=>byte.toString(16).padStart(2,'0')).join('');
- const body=[header,...rows.map(v=>[v.id,v.low,v.qty,v.sold==null?0:Math.floor(v.sold*100),v.target,...v.history.flat()].join(',')+':'+nameHex(v.name))].join(';');
- if(!rows.length || body.length>15980 || !/^[A-Za-z0-9:,;]+$/.test(body))throw Error('Cannot encode these rows. Narrow your search or refresh.');
+ const body=[header,...rows.map(v=>[v.id,v.low,v.qty,v.sold==null?0:Math.floor(v.sold*100),v.target,...v.history.flat()].join(',')+':'+nameHex(v.name))].join(';')+(rows.length?'':';');
+ if(body.length>15980 || !/^[A-Za-z0-9:,;]+$/.test(body))throw Error('Cannot encode these rows. Narrow your search or refresh.');
  let sum=0;
  for(let i=0;i<body.length;i++)sum=(sum*31+body.charCodeAt(i))%1000000007;
  return body+'#'+sum;
 }
-$('full').onclick=async()=>{
- if(stale())return draw();
- const rows=selection.filter(r=>r.score).slice(0,15),box=$('command');
+$('full').onclick=()=>copyPacket(false);
+$('updates').onclick=()=>copyPacket(true);
+async function copyPacket(only){
+ if(!only&&stale())return draw();
+ const rows=only?[]:selection.filter(r=>r.score).slice(0,15),box=$('command');
  try{box.value=encodeImport(rows)}catch(e){$('feedback').textContent=e.message;return}
  box.hidden=false;box.select();
  const hint='Type /km import in WoW. Paste the data into the import window, then click Import.';
- try{await navigator.clipboard.writeText(box.value);$('feedback').textContent='Copied '+rows.length+' leads. '+hint}
+ try{await navigator.clipboard.writeText(box.value);$('feedback').textContent=(only?'Updates copied. ':'Copied '+rows.length+' leads and current flags. ')+hint}
  catch{$('feedback').textContent='Press Ctrl+C on the selected text. '+hint}
 };
 $('command').onclick=()=>$('command').select();
@@ -170,6 +226,7 @@ if(typeof location!=='undefined' && /^https?:$/.test(location.protocol)){
   catch{box.hidden=false;box.select();$('shareStatus').textContent='Copy this market link to share the current market and view.'}
  };
 }else $('share').hidden=true;
+setInterval(news,1200000);
 setInterval(refresh,3600000);
 setInterval(()=>{if(snapshot&&stale()){$('full').disabled=$('copy').disabled=true;$('command').hidden=true;$('feedback').textContent='';$('status').textContent='Stale snapshot. Copy disabled.'}},60000);
 refresh();
