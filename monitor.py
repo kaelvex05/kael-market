@@ -1,13 +1,10 @@
 """Check WoW Forever announcements. Store links, times and rule matches only."""
 from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
-import html, json, re, time, urllib.request
-import xml.etree.ElementTree as ET
+import hashlib, html, json, re, time, urllib.request
 from pathlib import Path
 
 FORUM="https://us.forums.blizzard.com/en/wow/t/"
 TOPIC=FORUM+"2403040"
-TRACKER="https://www.warcrafttavern.com/blue-tracker/forever/rss/"
 # Codes are stable across the website and the in-game reader.
 patterns={
  "H":r"\b(herbs?|herbalism|black lotus|gromsblood|golden sansam|dreamfoil|silversage|plaguebloom|icecap|demonsage|marefoil)\b",
@@ -41,7 +38,7 @@ def get(url):
         return response.read(5000000)
 def iso(s):return int(datetime.fromisoformat(s.replace("Z","+00:00")).timestamp())
 def record(stamp,title,url,body,source):
-    return dict(ts=stamp,title=plain(title)[:120],url=url,source=source,codes=codes(body))
+    return dict(ts=stamp,title=plain(title)[:120],url=url,source=source,codes=codes(body),revision=hashlib.sha256(plain(body).encode()).hexdigest()[:16])
 def forum():
     topic=json.loads(get(TOPIC+".json"))
     if "forever" not in topic["title"].lower():raise ValueError("wrong topic")
@@ -59,43 +56,36 @@ def forum():
     return rows
 def blues():
     base="https://us.forums.blizzard.com/en/wow/"
-    cat=int(json.loads(get(TOPIC+".json"))["category_id"])
+    cat=352  # Official Forever forum. Independent of the current hotfix thread.
     feed=json.loads(get(base+"c/"+str(cat)+".json"))
     topics=feed["topic_list"]["topics"]
     staff={p["id"] for p in feed.get("users",[]) if p.get("moderator") or p.get("admin") or p.get("primary_group_name") in ["Blizzard","Community"]}
     print("Forum category",cat,"read",len(topics),"entries, known staff",len(staff))
     rows=[]
+    if not topics:raise ValueError("empty forum category")
     for item in topics:
         if item["id"]==2403040 or not item.get("posters"):continue
-        if not (item["posters"][0]["user_id"] in staff or item.get("pinned") or "forever" in item["title"].lower()):continue
+        if not (any(author["user_id"] in staff for author in item["posters"]) or item.get("pinned") or "forever" in item["title"].lower()):continue
         link=FORUM+str(int(item["id"]))
         doc=json.loads(get(link+".json"))
         for p in doc["post_stream"]["posts"]:
             if not (p.get("staff") or p.get("moderator") or p.get("admin")):continue
             rows.append(record(iso(p.get("updated_at") or p["created_at"]),doc["title"],link+"/"+str(int(p["post_number"])),p["cooked"],"Blizzard staff"))
     return rows
-def tracker():
-    data=get(TRACKER).decode("utf-8","replace")
-    links=re.findall(r'href="(https://www.warcrafttavern.com/blue-tracker/[^"]+)"',data)
-    if "<rss" not in data:
-        raise ValueError("HTML "+str(len(links))+" links "+str([x.split("blue-tracker/")[-1] for x in links][:6])[:85])
-    root=ET.fromstring(data)
-    rows=[]
-    for node in root.findall(".//item")[:30]:
-        url=node.findtext("link","")
-        if not url.startswith(("https://www.warcrafttavern.com/","https://us.forums.blizzard.com/","https://eu.forums.blizzard.com/")):continue
-        body=node.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or node.findtext("description","")
-        title=node.findtext("title","")
-        rows.append(record(int(parsedate_to_datetime(node.findtext("pubDate")).timestamp()),title,url,title+". "+body,"Forever blue tracker"))
-    if not rows:raise ValueError("no tracker records")
-    return rows
 def update(old,now):
     rows=old.get("posts",[])[:]
     checked=dict(old.get("checked",{}))
-    for name,worker in (("Blizzard",forum),("Blue",blues),("Tracker",tracker)):
+    for name,worker in (("Blizzard",forum),("Blue",blues)):
         try:
             new=worker()
             print(name,"read",len(new),"entries")
+            bykey={(r["url"],r["ts"]):r for r in rows}
+            for entry in new:
+                prior=bykey.get((entry["url"],entry["ts"]),{})
+                # Alert again for edits to an already active dated bulletin.
+                if prior.get("revision") and prior["revision"]!=entry["revision"] and now-entry["ts"]<604800:
+                    entry["changed"]=now
+                elif prior.get("changed"):entry["changed"]=prior["changed"]
             rows.extend(new)
             checked[name]=now
         except Exception as error:
@@ -107,6 +97,3 @@ if __name__=="__main__":
     out=Path("news.json")
     old=json.loads(out.read_text()) if out.exists() else {}
     out.write_text(json.dumps(update(old,int(time.time())),ensure_ascii=False,indent=2)+"\n")
-
-
-
