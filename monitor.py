@@ -58,25 +58,28 @@ def forum():
     if not rows:raise ValueError("no staff posts")
     return rows
 def blues():
-    url="https://us.forums.blizzard.com/en/wow/user_actions.json?username=Kaivax&filter=4,5"
-    actions=json.loads(get(url))["user_actions"]
-    if not actions:raise ValueError("empty staff feed")
+    base="https://us.forums.blizzard.com/en/wow/"
+    cat=int(json.loads(get(TOPIC+".json"))["category_id"])
+    feed=json.loads(get(base+"c/"+str(cat)+".json"))
+    topics=feed["topic_list"]["topics"]
+    staff={p["id"] for p in feed.get("users",[]) if p.get("moderator") or p.get("admin") or p.get("primary_group_name") in ["Blizzard","Community"]}
+    print("Forum category",cat,"read",len(topics),"entries, known staff",len(staff))
     rows=[]
-    for entry in actions:
-        if str(entry.get("username","")).lower()!="kaivax":continue
-        title=entry.get("title") or ""
-        if "forever" not in title.lower() or entry["topic_id"]==2403040:continue
-        link=FORUM+str(int(entry["topic_id"]))+"/"+str(int(entry["post_number"]))
-        rows.append(record(iso(entry["created_at"]),title,link,title+". "+(entry.get("excerpt") or ""),"Blizzard staff"))
+    for item in topics:
+        if item["id"]==2403040 or not item.get("posters"):continue
+        if not (item["posters"][0]["user_id"] in staff or item.get("pinned") or "forever" in item["title"].lower()):continue
+        link=FORUM+str(int(item["id"]))
+        doc=json.loads(get(link+".json"))
+        for p in doc["post_stream"]["posts"]:
+            if not (p.get("staff") or p.get("moderator") or p.get("admin")):continue
+            rows.append(record(iso(p.get("updated_at") or p["created_at"]),doc["title"],link+"/"+str(int(p["post_number"])),p["cooked"],"Blizzard staff"))
     return rows
 def tracker():
     data=get(TRACKER).decode("utf-8","replace")
-    data=re.sub(r"&(?!#?\w+;)","&amp;",data)
-    try:root=ET.fromstring(data)
-    except ET.ParseError:
-        parts=re.findall(r"<item\b[^>]*>.*?</item>",data,re.I|re.S)
-        if not parts:raise ValueError("expected RSS, received "+plain(data)[:65])
-        root=ET.fromstring('<rss xmlns:content="http://purl.org/rss/1.0/modules/content/">'+"".join(parts)+"</rss>")
+    links=re.findall(r'href="(https://www.warcrafttavern.com/blue-tracker/[^"]+)"',data)
+    if "<rss" not in data:
+        raise ValueError("HTML "+str(len(links))+" links "+str([x.split("blue-tracker/")[-1] for x in links][:6])[:85])
+    root=ET.fromstring(data)
     rows=[]
     for node in root.findall(".//item")[:30]:
         url=node.findtext("link","")
@@ -104,5 +107,6 @@ if __name__=="__main__":
     out=Path("news.json")
     old=json.loads(out.read_text()) if out.exists() else {}
     out.write_text(json.dumps(update(old,int(time.time())),ensure_ascii=False,indent=2)+"\n")
+
 
 
