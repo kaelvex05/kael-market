@@ -1,9 +1,17 @@
 {
   "checked": {
-    "Blizzard": 1797637779,
-    "Blue": 1797637779
+    "Blizzard": 1797656392,
+    "Blue": 1797656392
   },
   "posts": [
+    {
+      "ts": 1797552000,
+      "title": "Forever hotfixes · December 18, 2026",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
+      "source": "Blizzard",
+      "codes": "",
+      "revision": "6ae29514b27d80c8"
+    },
     {
       "ts": 1797465600,
       "title": "Forever hotfixes · December 17, 2026",
@@ -62,19 +70,11 @@
     },
     {
       "ts": 1796692786,
-      "title": "WoW: Forever Hotfixes - December 17, 2026",
+      "title": "WoW: Forever Hotfixes - December 18, 2026",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040/20",
       "source": "Blizzard",
       "codes": "L",
       "revision": "7cf49a304b484a48"
-    },
-    {
-      "ts": 1796436811,
-      "title": "WoW: Forever Hotfixes - December 17, 2026",
-      "url": "https://us.forums.blizzard.com/en/wow/t/2403040/19",
-      "source": "Blizzard",
-      "codes": "",
-      "revision": "91e79e926d57d1d4"
     }
   ]
 }
