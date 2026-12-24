@@ -1,7 +1,7 @@
 {
   "checked": {
-    "Blizzard": 1798066288,
-    "Blue": 1798066288
+    "Blizzard": 1798081981,
+    "Blue": 1798081981
   },
   "posts": [
     {
@@ -51,14 +51,6 @@
       "source": "Blizzard",
       "codes": "AEHLM",
       "revision": "46b104c6973de478"
-    },
-    {
-      "ts": 1796860800,
-      "title": "Forever hotfixes · December 10, 2026",
-      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
-      "source": "Blizzard",
-      "codes": "A",
-      "revision": "131af5f0226473a6"
     }
   ]
 }
