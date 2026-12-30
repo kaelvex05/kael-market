@@ -1,7 +1,7 @@
 {
   "checked": {
-    "Blizzard": 1798586978,
-    "Blue": 1798586978
+    "Blizzard": 1798602457,
+    "Blue": 1798602457
   },
   "posts": [
     {
@@ -19,14 +19,6 @@
       "source": "Blizzard",
       "codes": "FHMR",
       "revision": "37311b8aaf81c5ec"
-    },
-    {
-      "ts": 1797379200,
-      "title": "Forever hotfixes · December 16, 2026",
-      "url": "https://us.forums.blizzard.com/en/wow/t/2403040",
-      "source": "Blizzard",
-      "codes": "",
-      "revision": "c09992f32a991c57"
     }
   ]
 }
